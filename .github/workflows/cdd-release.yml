@@ -1,0 +1,42 @@
+name: CcdVisionStudio Windows release
+on:
+  push:
+    tags: ['v1.0.0']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    if: github.ref == 'refs/tags/v1.0.0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.419'
+      - name: Verify samples and publish Windows x64
+        working-directory: cdd
+        run: |
+          set -euo pipefail
+          printf '%s\n' '{"sdk":{"version":"8.0.419","rollForward":"disable"}}' > global.json
+          dotnet run --project Tests -c Release -- ./dist/verified-examples
+          ./publish_win64.sh
+          cd dist
+          zip -q -r -4 CcdVisionStudio-win-x64.zip CcdVisionStudio
+          unzip -tq CcdVisionStudio-win-x64.zip
+      - name: Publish Windows package
+        working-directory: cdd/dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          asset=CcdVisionStudio-win-x64.zip
+          echo '下载 CcdVisionStudio-win-x64.zip，完整解压后双击 CcdVisionStudio.exe。包含 .NET 8、OpenCV、中文说明和四张离线验收图片。' > notes.md
+          echo >> notes.md
+          echo '使用说明见 [cdd/README.md](https://github.com/seuzyf/agent/blob/v1.0.0/cdd/README.md)。已通过 Linux 测试并交叉构建。程序未签名，Windows 桌面和实体相机尚待验证。' >> notes.md
+          echo >> notes.md
+          sha256sum "$asset" >> notes.md
+          gh release create "$GITHUB_REF_NAME" "$asset" --repo "$GITHUB_REPOSITORY" --verify-tag --title 'CcdVisionStudio 1.0.0 · Windows x64 绿色版' --notes-file notes.md
