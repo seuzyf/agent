@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>VisionAiCopilot</AssemblyName>
+    <RootNamespace>VisionAiCopilot</RootNamespace>
+    <Version>5.1.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\VisionAiCopilot.Core\VisionAiCopilot.Core.csproj" />
+    <PackageReference Include="OpenCvSharp4" Version="4.13.0.20260627" />
+    <PackageReference Include="OpenCvSharp4.runtime.win" Version="4.13.0.20260627" />
+    <PackageReference Include="OpenCvSharp4.WpfExtensions" Version="4.13.0.20260627" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../Notices/*" Link="Notices/%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../THIRD-PARTY.md" Link="THIRD-PARTY.md" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../启动说明.txt" Link="启动说明.txt" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="operator_manual.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

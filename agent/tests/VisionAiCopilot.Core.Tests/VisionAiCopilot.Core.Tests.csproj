@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/VisionAiCopilot.Core/VisionAiCopilot.Core.csproj" />
+    <!-- Test-only native runtime so core tests can run on Linux; win-x64 publish is unaffected. -->
+    <PackageReference Include="OpenCvSharp4.official.runtime.linux-x64.slim" Version="4.13.0.20260627" Condition="'$(OS)' != 'Windows_NT'" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../operator_manual.json" Link="operator_manual.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <PropertyGroup Condition="Exists('../../../cdd/Core/Station.cs')">
+    <DefineConstants>$(DefineConstants);STUDIO_INTEGRATION</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('../../../cdd/Core/Station.cs')">
+    <Compile Include="../../../cdd/Core/*.cs" />
+    <None Include="../../../cdd/Examples/*" Link="Examples/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

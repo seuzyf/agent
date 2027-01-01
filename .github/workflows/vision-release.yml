@@ -1,0 +1,105 @@
+name: CCD and Copilot Windows release
+on:
+  push:
+    tags: ['v1.1.0']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.ref == 'refs/tags/v1.1.0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.419'
+      - name: Test CCD and the local HTTP integration
+        run: |
+          set -euo pipefail
+          echo '{"sdk":{"version":"8.0.419","rollForward":"disable"}}' > global.json
+          (cd cdd && dotnet run --project Tests -c Release -- ./dist/verified-examples)
+          (cd agent && dotnet run --project tests/VisionAiCopilot.Core.Tests -c Release)
+      - name: Build self-contained Windows packages
+        run: |
+          set -euo pipefail
+          mkdir packages
+          for project in cdd agent; do
+            ./$project/publish_win64.sh
+            app=CcdVisionStudio
+            if [[ $project == agent ]]; then app=VisionAiCopilot; fi
+            (cd "$project/dist" && zip -qr -4 "../../packages/$app-win-x64.zip" "$app")
+            unzip -tq "packages/$app-win-x64.zip"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: packages/*.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 2
+  release:
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+      - name: Check both Windows programs start
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $processes = @()
+          try {
+            foreach ($app in 'CcdVisionStudio','VisionAiCopilot') {
+              [System.IO.Compression.ZipFile]::ExtractToDirectory("$PWD/$app-win-x64.zip", $PWD.Path, [System.Text.Encoding]::UTF8)
+              if (!(Test-Path "$app/OpenCvSharpExtern.dll")) { throw "Missing native OpenCV for $app" }
+              $dir = (Resolve-Path $app).Path
+              $proc = Start-Process -FilePath "$dir\$app.exe" -WorkingDirectory $dir -PassThru
+              $processes += $proc
+              for ($i = 0; $i -lt 60; $i++) {
+                Start-Sleep -Milliseconds 500
+                $proc.Refresh()
+                if ($proc.HasExited) { throw "$app exited with $($proc.ExitCode)" }
+                if ($proc.MainWindowHandle -ne 0 -and $proc.MainWindowTitle -like "*$app*") { break }
+              }
+              if ($i -eq 60) { throw "No main window for $app" }
+              Write-Host "Started $($proc.MainWindowTitle)"
+            }
+            Start-Sleep -Seconds 5
+            foreach ($proc in $processes) {
+              $proc.Refresh()
+              if ($proc.HasExited -or !$proc.Responding) { throw 'Startup check failed' }
+            }
+            if (Test-Path VisionAiCopilot/crash.log) {
+              Get-Content VisionAiCopilot/crash.log
+              throw 'Copilot startup error'
+            }
+          } finally {
+            foreach ($proc in $processes) {
+              if (!$proc.HasExited) { Stop-Process -InputObject $proc -Force }
+            }
+          }
+      - name: Publish verified ZIPs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          只用 CCD 请下载 **CcdVisionStudio-win-x64.zip**。配套使用时请同时下载 **VisionAiCopilot-win-x64.zip**，分别完整解压后运行同名 EXE。包含 .NET 8 运行时，程序未签名。
+
+          CCD 设置中勾选「启用本机 HTTP 对接」，需要相机取帧时再勾选「允许本机助手抓拍」，点「应用」。助手「光照诊断」可读取固定画面或从 CCD 相机抓取单帧。仅在可信电脑启用本机服务。
+
+          [配套使用说明](https://github.com/seuzyf/agent/blob/v1.1.0/README.md) · 通过核心测试和 Windows 程序启动检查，实体相机与现场照明需在工位验证。
+
+          ### SHA-256
+          NOTES
+          sha256sum *-win-x64.zip | sed 's/^/    /' >> notes.md
+          gh release create "$GITHUB_REF_NAME" ./*-win-x64.zip --repo "$GITHUB_REPOSITORY" --verify-tag --title 'CcdVisionStudio 1.1.0 · VisionAiCopilot 5.1.0' --notes-file notes.md

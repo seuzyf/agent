@@ -1,0 +1,148 @@
+<Window x:Class="VisionAiCopilot.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="VisionAiCopilot" Foreground="{StaticResource PureWhite}"
+        Width="480" Height="840" MinWidth="380" MinHeight="620"
+        WindowStyle="None" ResizeMode="CanResizeWithGrip"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource VoidBlack}" ShowInTaskbar="True">
+  <shell:WindowChrome.WindowChrome>
+    <shell:WindowChrome CaptionHeight="36" ResizeBorderThickness="6" CornerRadius="8" GlassFrameThickness="0" UseAeroCaptionButtons="False" />
+  </shell:WindowChrome.WindowChrome>
+  <Window.Resources>
+    <Style TargetType="Expander">
+      <Setter Property="Foreground" Value="{StaticResource Ash}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Expander">
+        <StackPanel>
+          <ToggleButton IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" Content="{TemplateBinding Header}" Foreground="{StaticResource Ash}" Cursor="Hand">
+            <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
+              <DockPanel Background="Transparent" Height="36">
+                <Path x:Name="Arrow" DockPanel.Dock="Right" Margin="8,0" VerticalAlignment="Center" Stroke="{StaticResource Ash}" StrokeThickness="1.3" Data="M1,1 L6,6 L11,1"/>
+                <ContentPresenter VerticalAlignment="Center"/>
+              </DockPanel>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsChecked" Value="True"><Setter TargetName="Arrow" Property="Data" Value="M1,6 L6,1 L11,6"/></Trigger>
+                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="White"/></Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate></ToggleButton.Template>
+          </ToggleButton>
+          <ContentPresenter x:Name="Body" Visibility="Collapsed" Margin="0,4,0,12"/>
+        </StackPanel>
+        <ControlTemplate.Triggers><Trigger Property="IsExpanded" Value="True"><Setter TargetName="Body" Property="Visibility" Value="Visible"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+  </Window.Resources>
+  <Border Background="{StaticResource VoidBlack}" BorderBrush="{StaticResource Slate}" BorderThickness="1" CornerRadius="6">
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="36" />
+        <RowDefinition Height="36" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="48" />
+      </Grid.RowDefinitions>
+
+      <Grid Grid.Row="0" Background="{StaticResource VoidBlack}" MouseLeftButtonDown="TitleBar_OnMouseLeftButtonDown">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="26" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <Path Grid.Column="0" Width="12" Height="12" Fill="{StaticResource CoralPulse}" Data="M 6,0 L 12,6 L 6,12 L 0,6 Z" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="1" Text="VisionAiCopilot" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <StackPanel shell:WindowChrome.IsHitTestVisibleInChrome="True" Grid.Column="3" Orientation="Horizontal" Margin="0,0,4,0">
+          <Button Style="{StaticResource IconButton}" ToolTip="最小化" Click="Minimize_OnClick">
+            <Path Width="12" Height="12" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" Data="M 1,8 L 11,8" />
+          </Button>
+          <Button Style="{StaticResource IconButton}" ToolTip="关闭" Click="Close_OnClick">
+            <Path Width="12" Height="12" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" Data="M 2,2 L 10,10 M 10,2 L 2,10" />
+          </Button>
+        </StackPanel>
+      </Grid>
+
+      <Grid Grid.Row="1" Background="{StaticResource Ink}" Margin="1,0,1,0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <Ellipse x:Name="ConnectionDot" Grid.Column="0" Width="8" Height="8" Fill="{StaticResource Smoke}" Margin="12,0,8,0" VerticalAlignment="Center" />
+        <TextBlock x:Name="ConnectionText" Grid.Column="1" Text="127.0.0.1:18080 | 离线编程" FontFamily="Geist Mono, JetBrains Mono, Consolas" FontSize="10" Foreground="{StaticResource Ash}" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="0,0,6,0">
+          <Button x:Name="ReconnectButton" Style="{StaticResource IconButton}" ToolTip="重连" Click="Reconnect_OnClick">
+            <Path Width="13" Height="13" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2" Data="M 11,5 A 5,5 0 1 0 11,9 M 11,2 L 11,5 L 8,5" />
+          </Button>
+          <Button Style="{StaticResource IconButton}" ToolTip="算子手册" Click="Manual_OnClick">
+            <Path Width="13" Height="13" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2" Data="M 2,1 L 11,1 L 11,12 L 2,12 Z M 4,4 L 9,4 M 4,7 L 9,7 M 4,10 L 8,10" />
+          </Button>
+          <Button Style="{StaticResource IconButton}" x:Name="SettingsButton" ToolTip="设置" Click="Settings_OnClick">
+            <Path Width="13" Height="13" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2" Data="M 5,1 L 8,1 L 8,3 A 4,4 0 0 1 10,5 L 12,5 L 12,8 L 10,8 A 4,4 0 0 1 8,10 L 8,12 L 5,12 L 5,10 A 4,4 0 0 1 3,8 L 1,8 L 1,5 L 3,5 A 4,4 0 0 1 5,3 Z M 6.5,5 A 1.5,1.5 0 1 0 6.5,8 A 1.5,1.5 0 0 0 6.5,5" />
+          </Button>
+        </StackPanel>
+      </Grid>
+
+      <TabControl MinHeight="36" x:Name="RoiTabs" Grid.Row="2" Background="{StaticResource Ink}" BorderThickness="0" Padding="8,0" SelectionChanged="RoiTabs_OnSelectionChanged">
+        <TabItem Header="全局画框" IsSelected="True" />
+      </TabControl>
+
+      <ScrollViewer x:Name="MainScroll" Grid.Row="3" Background="{StaticResource Ink}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12,8,10,16">
+        <StackPanel>
+          <Grid Margin="4,8,4,12">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <Button x:Name="ReadSnapshotButton" Style="{StaticResource QuietButton}" Click="Reconnect_OnClick">
+              <StackPanel Orientation="Horizontal"><Path Data="M0,2 H14 V12 H0 Z M7,4 V10 M4,7 H10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="读取左侧画面"/></StackPanel>
+            </Button>
+            <Button Grid.Column="1" x:Name="LightButton" Style="{StaticResource QuietButton}" Click="LightingClick" Margin="8,0,0,0">
+              <StackPanel Orientation="Horizontal"><Path Data="M7,0 V2 M7,12 V14 M0,7 H2 M12,7 H14 M2,2 L3,3 M11,11 L12,12 M2,12 L3,11 M11,3 L12,2 M10,7 A3,3 0 1 1 4,7 A3,3 0 1 1 10,7" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0,0,8,0" VerticalAlignment="Center"/><TextBlock Text="光照诊断"/></StackPanel>
+            </Button>
+          </Grid>
+          <Grid x:Name="Preview" Background="{StaticResource VoidBlack}" Height="208" Margin="4,0">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition x:Name="OverlayColumn" Width="0"/></Grid.ColumnDefinitions>
+            <Image x:Name="RoiImage" Stretch="Uniform" ToolTip="原图"/>
+            <Image x:Name="OverlayImage" Grid.Column="1" Stretch="Uniform" ToolTip="检测结果"/>
+          </Grid>
+          <StackPanel x:Name="RegionInfo" Margin="4,8,4,0">
+            <TextBlock x:Name="ExposureLine" FontFamily="Consolas, Microsoft YaHei UI" FontSize="12" Foreground="{StaticResource Ash}" TextWrapping="Wrap"/>
+            <TextBlock x:Name="ExposureWarning" Visibility="Collapsed" Foreground="{StaticResource CoralPulse}" Margin="0,8,0,4" TextWrapping="Wrap"/>
+            <Expander Header="测量明细">
+              <TextBlock x:Name="MetricsText" FontFamily="Consolas, Microsoft YaHei UI" FontSize="12" Foreground="{StaticResource Ash}" TextWrapping="Wrap"/>
+            </Expander>
+          </StackPanel>
+          <StackPanel x:Name="ConversationPanel" Margin="4,12,4,8"/>
+          <StackPanel x:Name="Actions" Margin="4,8">
+            <Button x:Name="ApplyButton" Style="{StaticResource PrimaryButton}" Content="应用并试跑" Click="Apply_OnClick" Margin="0,0,0,12"/>
+            <Expander x:Name="BatchSection" Header="样本与自动调试">
+              <StackPanel>
+                <WrapPanel x:Name="SamplePanel"/>
+                <DockPanel Margin="0,12,0,0">
+                  <TextBlock Text="轮次上限" Foreground="{StaticResource Ash}" VerticalAlignment="Center"/>
+                  <TextBox x:Name="RoundsBox" Text="5" FontFamily="Consolas" Width="56" Margin="8,0,16,0"/>
+                  <Button x:Name="AutoTuneButton" Style="{StaticResource QuietButton}" Content="开始自动调试" Click="AutoTune_OnClick"/>
+                </DockPanel>
+              </StackPanel>
+            </Expander>
+            <Expander Header="历史版本"><WrapPanel x:Name="ConfigPanel"/></Expander>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+
+      <DockPanel Grid.Row="4" Margin="12,6">
+        <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Margin="8,0,0,0" Content="复制诊断" ToolTip="只复制最近一次本机 CCD 读取状态" Click="CopyDiagnostics_OnClick"/>
+        <TextBlock x:Name="StatusMessage" Text="正在连接 CCD…" Foreground="{StaticResource Ash}" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" />
+      </DockPanel>
+      <Grid Grid.Row="5" Background="{StaticResource VoidBlack}" Margin="1,0,1,1">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="40" />
+        </Grid.ColumnDefinitions>
+        <TextBox x:Name="InputBox" Grid.Column="0" Height="34" VerticalContentAlignment="Center" Margin="8,7,4,7" AcceptsReturn="False" KeyDown="Input_OnKeyDown" />
+        <Button x:Name="SendButton" Grid.Column="1" Style="{StaticResource PrimaryButton}" Width="32" Height="32" Padding="0" Margin="0,8,8,8" ToolTip="发送" Click="Send_OnClick">
+          <Path Width="13" Height="13" Fill="{StaticResource Iron}" Data="M 1,1 L 12,6.5 L 1,12 L 3,7.5 L 9,6.5 L 3,5.5 Z" />
+        </Button>
+      </Grid>
+    </Grid>
+  </Border>
+</Window>

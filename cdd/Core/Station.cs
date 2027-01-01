@@ -25,6 +25,32 @@ public class Station
     public Run? Last { get; set; }
     public string Mode => Current?.Camera == null ? "offline_programming" : "online_camera";
     public Action? Updated;
+    public Func<Frame>? CaptureForLighting { get; set; }
+
+    private object ReadCameraFrame()
+    {
+        var capture = CaptureForLighting ?? throw new InvalidOperationException("请在 CCD 设置中开启“允许本机助手抓拍”。");
+        var frame = capture();
+        if (frame.Camera == null) throw new InvalidOperationException("未取得相机帧。");
+        // Keep the programming image, previous inspection and gallery untouched.
+        var transient = new Station { Recipe = Recipe, Selection = Selection };
+        transient.Show(frame);
+        return JsonSerializer.SerializeToElement(transient.Snapshot(), Recipe.Json);
+    }
+
+    private Fixture LocateFrame(Frame frame)
+    {
+        if (Recipe.Marks.Count == 0) return Fixture.Identity;
+        if (Last?.Result.ImageId == frame.Id) return Last.Result.MarkResult;
+        using var raw = Pixels.Decode(frame.Png);
+        try { return Engine.Locate(raw, Recipe.Marks); }
+        catch (Exception ex) when (ex is OpenCVException or ArgumentException or FormatException)
+        {
+            // A broken template must not prevent whole-frame exposure checks.
+            return new(false, 0, 0, 0, 0);
+        }
+    }
+
     public void Show(Frame frame) { Current = frame; Last = null; }
     public Frame Require() => Current ?? throw new ArgumentException("请先取图");
     public Run Inspect(Frame frame, Roi? only = null)
@@ -54,13 +80,15 @@ public class Station
             marks = Recipe.Marks.Select(m => new { m.MarkId, m.X, m.Y, m.W, m.H, m.SearchMargin, m.MinScore, has_template = m.Template != null }).ToArray(),
             rois = Recipe.Rois.Select(r => new { r.RoiId, r.X, r.Y, r.W, r.H, r.UseMarkFixture, r.CombineLogic, r.Preprocess, r.DetectAlgorithms }).ToArray(),
             sample_library = Gallery.Select(g => new { image_id = g.Id, image_name = g.Name, fov_id = g.FovId }).ToArray(),
+            mark_result = LocateFrame(f),
             last_result = Last?.Result
         };
     }
     public object Handle(string route, string body)
     {
-        if (route == "GET /api/health") return new { ok = true, app = "CcdVisionStudio", version = "1.0", work_mode = Mode };
+        if (route == "GET /api/health") return new { ok = true, app = "CcdVisionStudio", version = "1.1", work_mode = Mode };
         if (route == "GET /api/snapshot") return JsonSerializer.SerializeToElement(Snapshot(), Recipe.Json);
+        if (route == "POST /api/lighting-frame") return ReadCameraFrame();
         var current = Require();
         Batch? batch = null;
         Config? config;
@@ -109,6 +137,8 @@ public sealed class LocalApi : IDisposable
                     var ctx = await listener.GetContextAsync();
                     using var response = ctx.Response;
                     var req = ctx.Request;
+                    response.KeepAlive = false;
+                    response.Headers["Cache-Control"] = "no-store";
                     response.ContentType = "application/json; charset=utf-8";
                     byte[] data;
                     try

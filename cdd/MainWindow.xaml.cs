@@ -182,6 +182,7 @@ public partial class MainWindow : Window
     {
         Mode.Text = state.Mode == "online_camera" ? "在线取图" : "离线";
         if (api != null) Mode.Text += $"    |    HTTP  {api.Port}";
+        if (state.CaptureForLighting != null) Mode.Text += "    |    允许抓拍";
         var f = state.Current; var r = state.Last?.Result; var m = r?.MarkResult;
         Meta.Text = f == null ? "" : $"{f.FovId}  |  {f.Width}×{f.Height}  |  {f.Name}";
         if (r != null)

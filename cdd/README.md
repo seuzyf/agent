@@ -1,4 +1,4 @@
-# CcdVisionStudio 1.0
+# CcdVisionStudio 1.1
 
 适用于 Windows 10/11 x64 桌面。解压整个 CcdVisionStudio 目录，双击 CcdVisionStudio.exe。程序包含 .NET 8 桌面运行时。保留同目录 DLL 及子目录。Windows N 等精简系统需要安装媒体功能包，UVC 设备需要启用桌面应用相机权限。程序未作数字签名。
 
@@ -51,6 +51,12 @@
 
 每次启动默认关闭。设置勾选并应用后，仅监听 127.0.0.1，默认端口 18080。没有认证，仅在可信单机上短时启用，本机其他进程可读取图像和修改算法。无外部模型或云端调用。若 Windows 拒绝绑定，请检查端口占用及该用户的 HTTP.sys URL 保留权限。不要放开外部监听。
 
+CCD 可独立运行，无需助手或模型。若配套使用 [VisionAiCopilot](../agent/)，可按需开放以下取图方式。
+
+- `GET /api/snapshot` 返回当前固定原图。没有检测结果时也会计算 mark_result 供助手定位。
+- 另行勾选「允许本机助手抓拍」并应用后，`POST /api/lighting-frame`（JSON 空对象）从当前设备取一帧，返回与 snapshot 同格式的原图、相机参数及定位结果。无需事先载入图片。抓拍帧仅供诊断，不覆盖当前画面、上次检测和图库。取图失败会返回错误。开启后，本机其他程序也能请求相机帧。
+- 「相机调参」预览期间仍可查询健康状态、读取固定画面和抓拍。请关闭预览再下发算法或批测。助手在「分析光照」时才发送诊断图给配置的模型。
+
 以下 PowerShell 示例在离线验收步骤后于解压目录执行。
 
 ```powershell
@@ -69,7 +75,7 @@ $r.batch_results | Select-Object image_name,is_ok,mark_matched
 
 ## 构建和验证
 
-安装 .NET 8 SDK，使用 NuGet 官方源。在仓库根目录执行 ./publish_win64.sh 或 PowerShell 的 ./publish_win64.ps1。等效命令为 `dotnet publish -c Release -r win-x64 --self-contained true -o dist/CcdVisionStudio`。发布脚本不依赖测试项目。
+安装 .NET 8 SDK，使用 NuGet 官方源。在 cdd 目录执行 ./publish_win64.sh 或 PowerShell 的 ./publish_win64.ps1。等效命令为 `dotnet publish -c Release -r win-x64 --self-contained true -o dist/CcdVisionStudio`。发布脚本不依赖测试项目。
 
 Linux x64 可运行 `dotnet run --project Tests -c Release -- ./dist/verified-examples`，使用 OpenCV 原生库检查像素运算、模板、定位、配置原子性、真实回环 HTTP 及合成样本。测试目录为生成目标，请使用空目录。
 

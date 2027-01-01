@@ -1,0 +1,246 @@
+{
+  "schema_version": "1.0",
+  "title": "VisionAiCopilot 算子详细说明",
+  "operators": [
+    {
+      "id": "gaussian_blur",
+      "category": "preprocess",
+      "ui_name": "高斯模糊",
+      "principle": "用高斯核对邻域加权平均，抑制近似高斯的随机噪声并平滑细小纹理。",
+      "image_features": "适合亮度连续、噪点呈散布状且目标边缘仍需保留的图像。",
+      "side_effects": "会软化边缘和小缺陷；核越大，细小目标越可能消失。",
+      "parameters": {
+        "kernel_size": { "type": "odd_int", "range": "3~15", "meaning": "高斯核边长。调大增强降噪和模糊；调小保留边缘但噪声和误检上升。" }
+      }
+    },
+    {
+      "id": "median_blur",
+      "category": "preprocess",
+      "ui_name": "中值滤波",
+      "principle": "用邻域中值替换像素，优先去除孤立脉冲噪声。",
+      "image_features": "适合椒盐噪声、孤立亮点或暗点明显而轮廓相对连续的图像。",
+      "side_effects": "会吞掉与噪点尺寸相近的小缺陷，过大时边缘和窄桥变形。",
+      "parameters": {
+        "kernel_size": { "type": "odd_int", "range": "3~15", "meaning": "中值邻域边长。调大去孤立噪声更强但漏检小缺陷风险上升；调小保留细节但噪声误报增加。" }
+      }
+    },
+    {
+      "id": "morph_tophat_blackhat",
+      "category": "preprocess",
+      "ui_name": "形态学顶帽/黑帽",
+      "principle": "以结构元素估计局部背景并提取亮于或暗于背景的细节。",
+      "image_features": "适合光照缓慢变化、缺陷是局部亮斑或暗斑的图像。",
+      "side_effects": "结构元素不匹配会放大背景纹理或抑制真实缺陷，边缘附近可能产生响应。",
+      "parameters": {
+        "mode": { "type": "enum", "range": "tophat|blackhat", "meaning": "tophat 提取亮细节，blackhat 提取暗细节；选反会使目标对比度变差并漏检。" },
+        "kernel_size": { "type": "odd_int", "range": "5~51", "meaning": "背景估计结构元素边长。调大去除更大尺度背景但小目标对比度下降；调小保留局部变化但背景误报上升。" }
+      }
+    },
+    {
+      "id": "clahe_enhance",
+      "category": "preprocess",
+      "ui_name": "局部对比度增强",
+      "principle": "对分块直方图做限制均衡，提升局部灰度层次。",
+      "image_features": "适合暗部细节不足、亮度不均或目标与背景对比度随位置变化的图像。",
+      "side_effects": "会同时增强噪声和纹理；过强时产生伪缺陷和块状不连续。",
+      "parameters": {
+        "clip_limit": { "type": "float", "range": "1.0~8.0", "meaning": "直方图裁剪限制。调大局部对比更强、漏检减少，但噪声误报增加；调小更稳但暗部目标可能漏检。" },
+        "tile_size": { "type": "int", "range": "4~16", "meaning": "局部网格边长。调小适应局部光照但更易放大噪声；调大更平滑但局部缺陷对比变弱。" }
+      }
+    },
+    {
+      "id": "gamma_contrast",
+      "category": "preprocess",
+      "ui_name": "伽马对比度",
+      "principle": "按幂函数重映射灰度，再按增益缩放亮度。",
+      "image_features": "适合整体偏暗或偏亮、目标主要依靠灰阶差异的图像。",
+      "side_effects": "会改变阈值物理含义并压缩一端灰阶；过度调整可能造成饱和和细节丢失。",
+      "parameters": {
+        "gamma": { "type": "float", "range": "0.3~3.0", "meaning": "幂指数。调小提亮暗部并可能增加暗部误报；调大压暗暗部并可能漏掉暗目标。" },
+        "gain": { "type": "float", "range": "0.5~2.5", "meaning": "输出增益。调大提高整体亮度但过曝比例上升；调小抑制过曝但欠曝和漏检风险上升。" }
+      }
+    },
+    {
+      "id": "bw_threshold_blob",
+      "category": "generic_detection",
+      "ui_name": "二值连通域",
+      "principle": "按灰度范围生成二值掩膜，再用形态学和连通域筛选候选目标。",
+      "image_features": "适合目标与背景有稳定灰阶区间、缺陷面积和形状可约束的图像。",
+      "side_effects": "阈值过窄漏检，过宽把背景纹理纳入；面积和长宽比限制过严也会漏检。",
+      "parameters": {
+        "polarity": { "type": "enum", "range": "white_obj|black_obj", "meaning": "目标相对背景的极性。选错会把背景或目标反相，导致误报/漏检。" },
+        "thresh_min": { "type": "int", "range": "0~255", "meaning": "纳入目标的最低灰度。调大排除暗噪声但可能漏掉暗目标；调小覆盖更多目标但误报上升。" },
+        "thresh_max": { "type": "int", "range": "0~255", "meaning": "纳入目标的最高灰度。调小排除亮背景但可能漏掉亮目标；调大候选更多且误报可能上升。" },
+        "morph_open_size": { "type": "odd_int_or_zero", "range": "0或3~15", "meaning": "开运算结构元素。调大去孤立噪点更强但小目标漏检风险上升；0 表示不做开运算。" },
+        "min_area": { "type": "int", "range": "1~200000", "meaning": "最小目标面积像素。调大过滤小噪声但漏掉小缺陷；调小提高召回但误报上升。" },
+        "max_area": { "type": "int", "range": "10~500000", "meaning": "最大目标面积像素。调小过滤大块背景但可能漏掉大缺陷；调大保留大目标但误报上升。" },
+        "min_aspect_ratio": { "type": "float", "range": "1.0~30.0", "meaning": "长边/短边最小比值。调大只保留细长目标、误报减少但圆形或短目标漏检；调小召回更多形状但误报增加。" }
+      }
+    },
+    {
+      "id": "bridge_span_detect",
+      "category": "generic_detection",
+      "ui_name": "跨接宽度扫描",
+      "principle": "沿指定轴扫描连续高亮区，依据跨度和相对比例判断桥接结构。",
+      "image_features": "适合跨越焊盘/间隙的连续亮带或暗带，方向明确的图像。",
+      "side_effects": "反光和边缘高亮可能被看成桥接；阈值过高漏掉弱桥，过低误报背景。",
+      "parameters": {
+        "scan_axis": { "type": "enum", "range": "horizontal|vertical", "meaning": "扫描方向。应与桥接延展方向一致；选错会失去跨度并漏检。" },
+        "bright_thresh": { "type": "int", "range": "0~255", "meaning": "亮带最低灰度。调大抑制反光噪声但漏掉弱目标；调小提高召回但误报上升。" },
+        "min_bridge_width": { "type": "int", "range": "1~200", "meaning": "最小连续宽度像素。调大过滤细线误报但细桥漏检；调小召回细桥但噪声误报增加。" },
+        "min_bridge_ratio": { "type": "float", "range": "0.1~1.0", "meaning": "跨越长度占扫描范围的最低比例。调大要求更完整的桥接、误报减少但断裂桥漏检；调小容忍断裂但误报增加。" }
+      }
+    },
+    {
+      "id": "gray_stats_presence",
+      "category": "generic_detection",
+      "ui_name": "灰度存在性",
+      "principle": "统计指定灰度区间在 ROI 内的像素占比，判断目标是否存在。",
+      "image_features": "适合目标覆盖比例稳定、灰度区间可由分位数和实测值确定的图像。",
+      "side_effects": "对位置不敏感，背景同灰度会造成误报；比例边界过严会受面积变化影响。",
+      "parameters": {
+        "target_min_gray": { "type": "int", "range": "0~255", "meaning": "目标灰度下限。调大减少暗背景误报但可能漏掉低亮目标；调小召回增加但误报增加。" },
+        "target_max_gray": { "type": "int", "range": "0~255", "meaning": "目标灰度上限。调小排除高亮背景但可能漏掉亮目标；调大纳入更多背景。" },
+        "min_pixel_ratio": { "type": "float", "range": "0.0~1.0", "meaning": "目标像素占比下限。调大要求目标更完整、误报减少但部分缺件可能漏检；调小召回提高但误报增加。" },
+        "max_pixel_ratio": { "type": "float", "range": "0.0~1.0", "meaning": "目标像素占比上限。调小过滤大面积背景但可能漏检大目标；调大容忍面积变化但误报增加。" }
+      }
+    },
+    {
+      "id": "hsv_color_extract",
+      "category": "generic_detection",
+      "ui_name": "HSV 颜色提取",
+      "principle": "把 BGR 转到 HSV，在色相、饱和度和明度范围内提取像素。",
+      "image_features": "适合颜色相对稳定且与背景色相分离的目标。",
+      "side_effects": "受白平衡、曝光和反光影响；范围过宽会把相近颜色背景纳入。",
+      "parameters": {
+        "h_min": { "type": "int", "range": "0~180", "meaning": "色相下限。调大缩窄颜色范围、误报减少但色偏目标漏检；调小召回增加但相近色误报增加。" },
+        "h_max": { "type": "int", "range": "0~180", "meaning": "色相上限。调小排除相近色但可能漏检；调大覆盖色偏但误报增加。" },
+        "s_min": { "type": "int", "range": "0~255", "meaning": "饱和度下限。调大排除灰白反光但低饱和目标漏检；调小提高召回但背景误报增加。" },
+        "v_min": { "type": "int", "range": "0~255", "meaning": "明度下限。调大排除暗噪声但暗目标漏检；调小保留暗目标但噪声误报增加。" },
+        "min_area_ratio": { "type": "float", "range": "0.0~1.0", "meaning": "颜色区域占比下限。调大过滤小色斑但小目标漏检；调小召回提高但色噪声误报增加。" }
+      }
+    },
+    {
+      "id": "ncc_template_match",
+      "category": "generic_detection",
+      "ui_name": "归一化模板匹配",
+      "principle": "计算局部与模板的归一化相关系数，寻找外观相似位置。",
+      "image_features": "适合形状和纹理稳定、允许小范围位移和角度变化的目标。",
+      "side_effects": "模板光照变化、遮挡和旋转过大时得分下降；重复纹理会产生假匹配。",
+      "parameters": {
+        "min_score": { "type": "float", "range": "0.1~1.0", "meaning": "最低相关得分。调大减少假匹配但漏掉光照/姿态变化；调小提高召回但误报增加。" },
+        "angle_range": { "type": "int", "range": "0~180", "meaning": "允许的角度搜索范围。调大容忍旋转但计算和相似误报增加；调小更严格但旋转目标漏检。" },
+        "max_offset_px": { "type": "int", "range": "1~200", "meaning": "允许模板中心偏移像素。调大容忍定位漂移但假匹配区域增大；调小定位严格但真实偏移可能漏检。" }
+      }
+    },
+    {
+      "id": "shape_edge_match",
+      "category": "generic_detection",
+      "ui_name": "形状边缘匹配",
+      "principle": "比较候选轮廓边缘的形状相似度，弱化内部纹理和均匀亮度影响。",
+      "image_features": "适合轮廓清晰、形状稳定但内部灰度变化较大的目标。",
+      "side_effects": "缺口、粘连和边缘断裂会显著降低得分；背景中相似轮廓会误匹配。",
+      "parameters": {
+        "contrast_thresh": { "type": "int", "range": "5~150", "meaning": "边缘对比门槛。调大过滤弱边缘但低对比目标漏检；调小保留弱边缘但噪声边缘误报增加。" },
+        "min_score": { "type": "float", "range": "0.1~1.0", "meaning": "最低形状得分。调大减少相似轮廓误报但变形目标漏检；调小提高召回但误报增加。" },
+        "angle_range": { "type": "int", "range": "0~180", "meaning": "允许旋转范围。调大容忍姿态变化但相似形状误报增加；调小更严格但旋转目标漏检。" }
+      }
+    },
+    {
+      "id": "edge_caliper_1d",
+      "category": "generic_detection",
+      "ui_name": "一维边缘卡尺",
+      "principle": "沿指定方向在一维剖面上寻找灰度跃迁边缘。",
+      "image_features": "适合尺寸、边界或间隙由清晰单向边缘定义的图像。",
+      "side_effects": "纹理和反光也会造成边缘；方向或极性错时会选到错误边缘。",
+      "parameters": {
+        "direction": { "type": "enum", "range": "left_to_right|right_to_left|top_to_bottom|bottom_to_top", "meaning": "剖面扫描方向。应从稳定背景指向目标；错向可能匹配另一侧边缘。" },
+        "polarity": { "type": "enum", "range": "dark_to_bright|bright_to_dark|any", "meaning": "灰度跃迁极性。指定极性可减少误报，any 提高召回但会纳入反向边缘。" },
+        "contrast_thresh": { "type": "int", "range": "5~150", "meaning": "边缘对比门槛。调大抑制弱纹理但漏掉低对比边缘；调小召回提高但纹理误报增加。" }
+      }
+    },
+    {
+      "id": "line_pair_width",
+      "category": "generic_detection",
+      "ui_name": "线对宽度",
+      "principle": "检测两条有序边缘并计算它们之间的像素宽度。",
+      "image_features": "适合槽宽、线宽或两条平行边界稳定的图像。",
+      "side_effects": "断边、倾斜和第三条纹理边会打乱配对；范围过窄漏检，过宽误配。",
+      "parameters": {
+        "direction": { "type": "enum", "range": "horizontal|vertical", "meaning": "线对延展方向。应与两条边的排列方向一致；错向会无法稳定配对。" },
+        "contrast_thresh": { "type": "int", "range": "5~150", "meaning": "边缘对比门槛。调大减少弱纹理误报但低对比线漏检；调小增加召回但误配增加。" },
+        "min_width_px": { "type": "int", "range": "1~1000", "meaning": "允许宽度下限。调大过滤窄噪声但窄槽漏检；调小召回窄目标但误报增加。" },
+        "max_width_px": { "type": "int", "range": "2~2000", "meaning": "允许宽度上限。调小过滤大背景间距但宽目标漏检；调大容忍变化但误配增加。" }
+      }
+    },
+    {
+      "id": "circle_arc_fit",
+      "category": "generic_detection",
+      "ui_name": "圆弧拟合",
+      "principle": "从边缘点拟合圆/圆弧，并按半径和圆度筛选几何目标。",
+      "image_features": "适合圆孔、圆环、弧形边界清晰且半径范围可知的图像。",
+      "side_effects": "局部弧线或反光可能形成假圆；边缘缺失会造成半径漂移。",
+      "parameters": {
+        "min_radius": { "type": "int", "range": "3~500", "meaning": "半径下限。调大过滤小圆噪声但小圆目标漏检；调小召回小圆但误报增加。" },
+        "max_radius": { "type": "int", "range": "5~1000", "meaning": "半径上限。调小排除大弧背景但大圆漏检；调大容忍大圆但误报增加。" },
+        "edge_thresh": { "type": "int", "range": "10~200", "meaning": "边缘阈值。调大保留强边缘、误报减少但弱弧漏检；调小召回提高但纹理误报增加。" },
+        "min_circularity": { "type": "float", "range": "0.3~1.0", "meaning": "最低圆度。调大只接受更完整的圆、误报减少但缺口弧漏检；调小容忍残缺但假圆增加。" }
+      }
+    },
+    {
+      "id": "projection_profile",
+      "category": "generic_detection",
+      "ui_name": "投影峰谷",
+      "principle": "沿 X 或 Y 轴聚合灰度，分析一维投影中的峰谷数量和对比。",
+      "image_features": "适合重复结构、周期边缘或一维排列数量稳定的图像。",
+      "side_effects": "对位置不敏感，局部缺陷可能被平均稀释；背景渐变会产生伪峰。",
+      "parameters": {
+        "axis": { "type": "enum", "range": "x_axis|y_axis", "meaning": "投影聚合方向。应使重复结构在投影上分离；错轴会合并峰谷。" },
+        "expected_peaks": { "type": "int", "range": "1~100", "meaning": "期望峰数量。调大要求更多结构、缺失时漏检；调小会把额外结构当作正常。" },
+        "valley_contrast": { "type": "int", "range": "5~200", "meaning": "峰谷最低对比。调大过滤弱峰误报但弱结构漏检；调小提高召回但背景渐变误报增加。" }
+      }
+    },
+    {
+      "id": "local_dyn_threshold",
+      "category": "generic_detection",
+      "ui_name": "局部动态阈值",
+      "principle": "以局部均值为基准逐像素阈值化，适应缓慢不均匀光照。",
+      "image_features": "适合背景亮度变化明显但缺陷相对局部突出的图像。",
+      "side_effects": "会放大局部纹理和噪声；均值窗口太小容易产生碎片。",
+      "parameters": {
+        "mean_kernel": { "type": "odd_int", "range": "5~51", "meaning": "局部均值窗口。调大背景更平滑但小尺度光照变化适应变差；调小适应局部变化但噪声误报上升。" },
+        "offset": { "type": "int", "range": "-80~80", "meaning": "相对局部均值的偏移。提高偏移通常收紧目标响应、误报减少但漏检增加；降低偏移提高召回但误报增加。" },
+        "min_area": { "type": "int", "range": "1~100000", "meaning": "动态阈值连通域最小面积。调大过滤碎片但小缺陷漏检；调小保留细小目标但噪声误报增加。" }
+      }
+    },
+    {
+      "id": "texture_gradient_energy",
+      "category": "generic_detection",
+      "ui_name": "纹理梯度能量",
+      "principle": "以梯度或拉普拉斯响应的方差估计局部纹理和高频能量。",
+      "image_features": "适合划痕、粗糙纹、失焦或表面纹理变化可用能量区分的图像。",
+      "side_effects": "对噪声和焦点非常敏感；全局纹理变化会导致位置不可区分。",
+      "parameters": {
+        "min_energy": { "type": "int", "range": "0~500", "meaning": "能量下限。调大减少平滑背景误报但弱纹理漏检；调小提高召回但噪声误报增加。" },
+        "max_energy": { "type": "int", "range": "1~1000", "meaning": "能量上限。调小过滤强噪声/过锐响应但强缺陷漏检；调大容忍强纹理但误报增加。" }
+      }
+    },
+    {
+      "id": "golden_absdiff",
+      "category": "generic_detection",
+      "ui_name": "黄金图绝对差",
+      "principle": "将当前 ROI 与黄金样本逐像素求绝对差，聚合超过阈值的区域。",
+      "image_features": "适合定位、光照和姿态已稳定且黄金图能代表 OK 状态的图像。",
+      "side_effects": "对位移、曝光变化和灰尘敏感；黄金图不洁净会把其缺陷固化为基准。",
+      "parameters": {
+        "diff_thresh": { "type": "int", "range": "5~200", "meaning": "像素差阈值。调大容忍光照/噪声变化但小缺陷漏检；调小提高细节召回但误报增加。" },
+        "min_diff_area": { "type": "int", "range": "1~100000", "meaning": "差异连通域最小面积。调大过滤微小配准噪声但小缺陷漏检；调小保留小差异但误报增加。" }
+      }
+    }
+  ],
+  "business_defect_patterns": [
+    { "business_defect": "连锡", "operators": ["median_blur", "bridge_span_detect", "bw_threshold_blob"], "pattern": "先抑制孤立脉冲噪声，再按桥接方向和跨度找连续区域，最后用面积/长宽比过滤。" },
+    { "business_defect": "缺件", "operators": ["clahe_enhance", "gray_stats_presence", "ncc_template_match"], "pattern": "先提升局部对比，统计应有灰度覆盖率，再用模板位置复核，避免只靠单一灰度误判。" },
+    { "business_defect": "划痕", "operators": ["morph_tophat_blackhat", "local_dyn_threshold", "bw_threshold_blob"], "pattern": "用形态学提取局部暗/亮纹，再做局部动态阈值，最后按连通域面积与细长比例筛选。" }
+  ]
+}

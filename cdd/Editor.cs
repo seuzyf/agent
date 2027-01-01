@@ -179,12 +179,32 @@ public partial class MainWindow
         dock.Children.Add(new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         win.Content = dock; return (win, body);
     }
+    bool previewOpen;
+
+    Frame CaptureForLighting()
+    {
+        camera.Connect(device);
+        using var image = camera.Capture(flush: !previewOpen);
+        return Frame.From(image, $"CAM {device} · {DateTime.Now:HH:mm:ss.fff}",
+            state.Current?.FovId ?? "FOV 1", camera.Parameters(image));
+    }
+
     void Settings()
     {
-        var (win, body) = Dialog("设置", 360, 320);
+        var (win, body) = Dialog("设置", 360, 368);
         int nextDevice = device, nextPort = port; bool listen = api != null;
         Number(body, "相机设备编号", device, v => nextDevice = (int)v, new("", "", 0, 0, 255));
-        Toggle(body, "启用本机 HTTP 对接", listen, v => listen = v);
+        bool allowCapture = state.CaptureForLighting != null;
+        CheckBox? capture = null;
+        Toggle(body, "启用本机 HTTP 对接", listen, v =>
+        {
+            listen = v;
+            capture!.IsEnabled = v;
+            if (!v) { capture.IsChecked = false; allowCapture = false; }
+        });
+        capture = Toggle(body, "允许本机助手抓拍", allowCapture, v => allowCapture = v);
+        capture.IsEnabled = listen;
+        capture.ToolTip = "启用后本机程序可通过 HTTP 请求相机单帧。";
         Number(body, "127.0.0.1 端口", port, v => nextPort = (int)v, new("", "", 18080, 1, 65535));
         var error = Label("", Red); error.TextWrapping = TextWrapping.Wrap; body.Children.Add(error);
         Btn(body, "应用", () =>
@@ -195,12 +215,15 @@ public partial class MainWindow
                 {
                     var next = listen ? new LocalApi(nextPort, (route, json) => Dispatcher.Invoke(() =>
                     {
-                        if (!IsEnabled || Stage.IsMouseCaptured) throw new InvalidOperationException("界面操作中");
+                        bool readOnly = route is "GET /api/health" or "GET /api/snapshot" or "POST /api/lighting-frame";
+                        if ((!IsEnabled && !(previewOpen && readOnly)) || Stage.IsMouseCaptured)
+                            throw new InvalidOperationException("请先结束 CCD 当前编辑操作。");
                         return state.Handle(route, json);
                     })) : null;
                     api?.Dispose(); api = next;
                 }
                 if (nextDevice != device) camera.Dispose();
+                state.CaptureForLighting = listen && allowCapture ? CaptureForLighting : null;
                 port = nextPort; device = nextDevice; win.Close(); Footer();
             }
             catch (Exception e) { error.Text = e.Message; }
@@ -236,6 +259,8 @@ public partial class MainWindow
             catch (Exception e) { timer.Stop(); win.Close(); Tell(e.Message, true); }
         };
         Btn(body, "拍照并载入编程", () => { timer.Stop(); win.Close(); Snap(false); }, Play).Margin = new(0, 16, 0, 0);
-        win.Closed += (_, _) => timer.Stop(); timer.Start(); win.ShowDialog();
+        previewOpen = true;
+        try { timer.Start(); win.ShowDialog(); }
+        finally { timer.Stop(); previewOpen = false; }
     }
 }
