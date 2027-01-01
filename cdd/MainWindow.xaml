@@ -1,0 +1,41 @@
+<Window x:Class="Studio.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Style="{StaticResource Shell}" Title="CcdVisionStudio" Width="1520" Height="920" MinWidth="1000" MinHeight="640" WindowState="Maximized" PreviewKeyDown="KeyAction">
+ <Grid>
+ <Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="56"/><RowDefinition/><RowDefinition Height="32"/></Grid.RowDefinitions>
+ <DockPanel Margin="16,0,0,0">
+  <StackPanel DockPanel.Dock="Right" x:Name="WindowButtons" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True" VerticalAlignment="Center"/>
+  <Path Data="M0,6 L6,0 12,6 6,12Z" Fill="#ff6363" VerticalAlignment="Center"/>
+  <TextBlock Text="CcdVisionStudio" Foreground="White" Margin="8,0,24,0" VerticalAlignment="Center" FontSize="14" FontWeight="Medium"/>
+  <TextBlock x:Name="Mode" VerticalAlignment="Center" Foreground="#6a6b6c"/>
+ </DockPanel>
+ <Border Grid.Row="1" BorderThickness="0,1" BorderBrush="#2f3031" Padding="16,0,8,0">
+  <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><StackPanel x:Name="Toolbar" Orientation="Horizontal"/></Viewbox>
+ </Border>
+ <Grid Grid.Row="2">
+  <Grid.ColumnDefinitions><ColumnDefinition Width="296"/><ColumnDefinition/></Grid.ColumnDefinitions>
+  <Border BorderBrush="#2f3031" BorderThickness="0,0,1,0">
+   <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Sidebar" Margin="16,0,12,24"/></ScrollViewer>
+  </Border>
+  <Grid Grid.Column="1">
+   <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+   <Grid Background="#040506" ClipToBounds="True">
+    <Canvas x:Name="Stage" Background="Transparent" MouseWheel="Zoom" MouseDown="Begin" MouseMove="MovePointer" MouseUp="End" SizeChanged="Resized"/>
+    <TextBlock x:Name="Empty" Text="拍照取图、触发检测或导入离线图片，开始框选检测区域" Foreground="#6a6b6c" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="16" x:Name="Views"/>
+    <TextBlock x:Name="Verdict" Margin="16" FontFamily="{StaticResource Mono}" Background="#07080a" FontSize="16" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False"/>
+    <TextBlock x:Name="Notice" Foreground="White" Background="#111214" Padding="8,4" Margin="16" VerticalAlignment="Bottom" HorizontalAlignment="Center" Visibility="Collapsed" IsHitTestVisible="False"/>
+   </Grid>
+   <DockPanel Grid.Row="1" Margin="16,8,8,8"><StackPanel Orientation="Horizontal" x:Name="Tabs"/></DockPanel>
+   <Grid Grid.Row="2" Height="126" x:Name="Bottom" Background="#111214">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="36*"/><ColumnDefinition Width="64*"/></Grid.ColumnDefinitions>
+    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel Orientation="Horizontal" Margin="8" x:Name="Gallery"/></ScrollViewer>
+    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"><StackPanel Margin="8" x:Name="Details"/></ScrollViewer>
+   </Grid>
+  </Grid>
+ </Grid>
+ <Border Grid.Row="3" BorderBrush="#2f3031" BorderThickness="0,1,0,0" Padding="16,0"><DockPanel>
+  <TextBlock x:Name="Pointer" DockPanel.Dock="Right" VerticalAlignment="Center" FontFamily="{StaticResource Mono}"/>
+  <TextBlock x:Name="Meta" VerticalAlignment="Center" FontFamily="{StaticResource Mono}"/>
+ </DockPanel></Border>
+ </Grid>
+</Window>

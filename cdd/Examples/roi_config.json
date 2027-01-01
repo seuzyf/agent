@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "roi_id": "ROI 1",
+  "config_version": "v1",
+  "use_mark_fixture": true,
+  "combine_logic": "AND",
+  "preprocess": [
+    {
+      "id": "median_blur",
+      "ui_name": "\u4E2D\u503C\u6EE4\u6CE2",
+      "params": {
+        "kernel_size": 3
+      }
+    }
+  ],
+  "detect_algorithms": [
+    {
+      "id": "bw_threshold_blob",
+      "ui_name": "\u9ED1\u767D\u9608\u503C\u8FDE\u901A\u57DF",
+      "params": {
+        "polarity": "white_obj",
+        "thresh_min": 230,
+        "thresh_max": 255,
+        "morph_open_size": 3,
+        "min_area": 50,
+        "max_area": 50000,
+        "min_aspect_ratio": 1
+      }
+    }
+  ]
+}
